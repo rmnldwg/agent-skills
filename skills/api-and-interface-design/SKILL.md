@@ -38,49 +38,51 @@ Avoid forcing consumers to choose between multiple versions of the same dependen
 
 Define the interface before implementing it. The contract is the spec — implementation follows.
 
-```typescript
-// Define the contract first
-interface TaskAPI {
-  // Creates a task and returns the created task with server-generated fields
-  createTask(input: CreateTaskInput): Promise<Task>;
+```python
+# Define the contract first (using Protocol for structural typing)
+from typing import Protocol
+from myapp.models import Task, CreateTaskInput, UpdateTaskInput, ListTasksParams, PaginatedResult
 
-  // Returns paginated tasks matching filters
-  listTasks(params: ListTasksParams): Promise<PaginatedResult<Task>>;
+class TaskAPI(Protocol):
+    # Creates a task and returns the created task with server-generated fields
+    async def create_task(self, input: CreateTaskInput) -> Task: ...
 
-  // Returns a single task or throws NotFoundError
-  getTask(id: string): Promise<Task>;
+    # Returns paginated tasks matching filters
+    async def list_tasks(self, params: ListTasksParams) -> PaginatedResult[Task]: ...
 
-  // Partial update — only provided fields change
-  updateTask(id: string, input: UpdateTaskInput): Promise<Task>;
+    # Returns a single task or raises NotFoundError
+    async def get_task(self, id: str) -> Task: ...
 
-  // Idempotent delete — succeeds even if already deleted
-  deleteTask(id: string): Promise<void>;
-}
+    # Partial update — only provided fields change
+    async def update_task(self, id: str, input: UpdateTaskInput) -> Task: ...
+
+    # Idempotent delete — succeeds even if already deleted
+    async def delete_task(self, id: str) -> None: ...
 ```
 
 ### 2. Consistent Error Semantics
 
 Pick one error strategy and use it everywhere:
 
-```typescript
-// REST: HTTP status codes + structured error body
-// Every error response follows the same shape
-interface APIError {
-  error: {
-    code: string;        // Machine-readable: "VALIDATION_ERROR"
-    message: string;     // Human-readable: "Email is required"
-    details?: unknown;   // Additional context when helpful
-  };
-}
+```python
+# REST: HTTP status codes + structured error body
+# Every error response follows the same shape
+from pydantic import BaseModel
+from typing import Any
 
-// Status code mapping
-// 400 → Client sent invalid data
-// 401 → Not authenticated
-// 403 → Authenticated but not authorized
-// 404 → Resource not found
-// 409 → Conflict (duplicate, version mismatch)
-// 422 → Validation failed (semantically invalid)
-// 500 → Server error (never expose internal details)
+class APIError(BaseModel):
+    code: str        # Machine-readable: "VALIDATION_ERROR"
+    message: str     # Human-readable: "Email is required"
+    details: Any | None = None  # Additional context when helpful
+
+# Status code mapping
+# 400 → Client sent invalid data
+# 401 → Not authenticated
+# 403 → Authenticated but not authorized
+# 404 → Resource not found
+# 409 → Conflict (duplicate, version mismatch)
+# 422 → Validation failed (semantically invalid; FastAPI uses this automatically)
+# 500 → Server error (never expose internal details)
 ```
 
 **Don't mix patterns.** If some endpoints throw, others return null, and others return `{ error }` — the consumer can't predict behavior.
@@ -89,24 +91,18 @@ interface APIError {
 
 Trust internal code. Validate at system edges where external input enters:
 
-```typescript
-// Validate at the API boundary
-app.post('/api/tasks', async (req, res) => {
-  const result = CreateTaskSchema.safeParse(req.body);
-  if (!result.success) {
-    return res.status(422).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Invalid task data',
-        details: result.error.flatten(),
-      },
-    });
-  }
+```python
+# Validate at the API boundary (FastAPI/Pydantic do this automatically)
+from fastapi import APIRouter, HTTPException, status
 
-  // After validation, internal code trusts the types
-  const task = await taskService.create(result.data);
-  return res.status(201).json(task);
-});
+router = APIRouter()
+
+@router.post("/api/tasks", status_code=201, response_model=Task)
+async def create_task(body: CreateTaskSchema) -> Task:
+    # FastAPI raises 422 automatically if body fails Pydantic validation
+    # After validation, internal code trusts the types
+    task = await task_service.create(body)
+    return task
 ```
 
 Where validation belongs:
@@ -126,21 +122,19 @@ Where validation does NOT belong:
 
 Extend interfaces without breaking existing consumers:
 
-```typescript
-// Good: Add optional fields
-interface CreateTaskInput {
-  title: string;
-  description?: string;
-  priority?: 'low' | 'medium' | 'high';  // Added later, optional
-  labels?: string[];                       // Added later, optional
-}
+```python
+# Good: Add optional fields with defaults
+class CreateTaskInput(BaseModel):
+    title: str
+    description: str | None = None
+    priority: Literal["low", "medium", "high"] = "medium"  # Added later, optional
+    labels: list[str] = []                                   # Added later, optional
 
-// Bad: Change existing field types or remove fields
-interface CreateTaskInput {
-  title: string;
-  // description: string;  // Removed — breaks existing consumers
-  priority: number;         // Changed from string — breaks existing consumers
-}
+# Bad: Change existing field types or remove fields
+class CreateTaskInput(BaseModel):
+    title: str
+    # description removed — breaks existing consumers
+    priority: int  # Changed from str — breaks existing consumers
 ```
 
 ### 5. Predictable Naming
@@ -148,9 +142,9 @@ interface CreateTaskInput {
 | Pattern | Convention | Example |
 |---------|-----------|---------|
 | REST endpoints | Plural nouns, no verbs | `GET /api/tasks`, `POST /api/tasks` |
-| Query params | camelCase | `?sortBy=createdAt&pageSize=20` |
-| Response fields | camelCase | `{ createdAt, updatedAt, taskId }` |
-| Boolean fields | is/has/can prefix | `isComplete`, `hasAttachments` |
+| Query params | snake_case | `?sort_by=created_at&page_size=20` |
+| Response fields | snake_case | `{ "created_at", "updated_at", "task_id" }` |
+| Boolean fields | is/has/can prefix | `is_complete`, `has_attachments` |
 | Enum values | UPPER_SNAKE | `"IN_PROGRESS"`, `"COMPLETED"` |
 
 ## REST API Patterns
@@ -172,18 +166,18 @@ POST   /api/tasks/:id/comments → Add a comment to a task
 
 Paginate list endpoints:
 
-```typescript
-// Request
-GET /api/tasks?page=1&pageSize=20&sortBy=createdAt&sortOrder=desc
+```python
+# Request
+GET /api/tasks?page=1&page_size=20&sort_by=created_at&sort_order=desc
 
-// Response
+# Response
 {
   "data": [...],
   "pagination": {
     "page": 1,
-    "pageSize": 20,
-    "totalItems": 142,
-    "totalPages": 8
+    "page_size": 20,
+    "total_items": 142,
+    "total_pages": 8
   }
 }
 ```
@@ -200,63 +194,85 @@ GET /api/tasks?status=in_progress&assignee=user123&createdAfter=2025-01-01
 
 Accept partial objects — only update what's provided:
 
-```typescript
-// Only title changes, everything else preserved
+```python
+# Only title changes, everything else preserved
 PATCH /api/tasks/123
-{ "title": "Updated title" }
+{"title": "Updated title"}
 ```
 
-## TypeScript Interface Patterns
+## Python Interface Patterns
 
-### Use Discriminated Unions for Variants
+### Use Literal Types for Variants
 
-```typescript
-// Good: Each variant is explicit
-type TaskStatus =
-  | { type: 'pending' }
-  | { type: 'in_progress'; assignee: string; startedAt: Date }
-  | { type: 'completed'; completedAt: Date; completedBy: string }
-  | { type: 'cancelled'; reason: string; cancelledAt: Date };
+```python
+from typing import Literal
+from datetime import datetime
+from pydantic import BaseModel
 
-// Consumer gets type narrowing
-function getStatusLabel(status: TaskStatus): string {
-  switch (status.type) {
-    case 'pending': return 'Pending';
-    case 'in_progress': return `In progress (${status.assignee})`;
-    case 'completed': return `Done on ${status.completedAt}`;
-    case 'cancelled': return `Cancelled: ${status.reason}`;
-  }
-}
+# Good: Each variant is explicit using discriminated unions
+class PendingStatus(BaseModel):
+    type: Literal["pending"]
+
+class InProgressStatus(BaseModel):
+    type: Literal["in_progress"]
+    assignee: str
+    started_at: datetime
+
+class CompletedStatus(BaseModel):
+    type: Literal["completed"]
+    completed_at: datetime
+    completed_by: str
+
+class CancelledStatus(BaseModel):
+    type: Literal["cancelled"]
+    reason: str
+    cancelled_at: datetime
+
+from typing import Annotated, Union
+from pydantic import Field
+
+TaskStatus = Annotated[
+    Union[PendingStatus, InProgressStatus, CompletedStatus, CancelledStatus],
+    Field(discriminator="type"),
+]
+
+# Consumer gets type narrowing via match
+def get_status_label(status: TaskStatus) -> str:
+    match status.type:
+        case "pending": return "Pending"
+        case "in_progress": return f"In progress ({status.assignee})"
+        case "completed": return f"Done on {status.completed_at}"
+        case "cancelled": return f"Cancelled: {status.reason}"
 ```
 
 ### Input/Output Separation
 
-```typescript
-// Input: what the caller provides
-interface CreateTaskInput {
-  title: string;
-  description?: string;
-}
+```python
+# Input: what the caller provides
+class CreateTaskInput(BaseModel):
+    title: str
+    description: str | None = None
 
-// Output: what the system returns (includes server-generated fields)
-interface Task {
-  id: string;
-  title: string;
-  description: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-}
+# Output: what the system returns (includes server-generated fields)
+class Task(BaseModel):
+    id: str
+    title: str
+    description: str | None
+    created_at: datetime
+    updated_at: datetime
+    created_by: str
 ```
 
-### Use Branded Types for IDs
+### Use NewType for IDs
 
-```typescript
-type TaskId = string & { readonly __brand: 'TaskId' };
-type UserId = string & { readonly __brand: 'UserId' };
+```python
+from typing import NewType
 
-// Prevents accidentally passing a UserId where a TaskId is expected
-function getTask(id: TaskId): Promise<Task> { ... }
+TaskId = NewType("TaskId", str)
+UserId = NewType("UserId", str)
+
+# Prevents accidentally passing a UserId where a TaskId is expected at analysis time
+async def get_task(id: TaskId) -> Task: ...
 ```
 
 ## Common Rationalizations
