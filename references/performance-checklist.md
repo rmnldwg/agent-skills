@@ -107,6 +107,33 @@ When TTFB is slow (> 800ms), check each component in DevTools Network waterfall:
 
 ## Measurement Commands
 
+### Python Backend Profiling
+
+```bash
+# Built-in cProfile (deterministic profiler)
+python -m cProfile -o profile.out -s cumulative src/app/main.py
+python -m pstats profile.out  # interactive viewer
+
+# py-spy (sampling profiler, attaches to running process, no code changes)
+pip install py-spy
+py-spy top --pid <PID>
+py-spy record -o profile.svg --pid <PID>
+
+# memory_profiler (line-by-line memory)
+pip install memory_profiler
+python -m memory_profiler src/app/heavy_task.py
+
+# SQLAlchemy slow query logging
+import logging
+logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
+
+# Measure endpoint latency with httpx
+import httpx, time
+start = time.perf_counter()
+r = httpx.get("http://localhost:8000/api/tasks")
+print(f"p50 latency: {time.perf_counter() - start:.3f}s")
+```
+
 ### INP field data and DevTools workflow
 
 1. **Field data first** — check [CrUX Vis](https://developer.chrome.com/docs/crux/vis) or your RUM tool for real-user INP before optimising
