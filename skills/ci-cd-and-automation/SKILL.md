@@ -30,21 +30,19 @@ Pull Request Opened
     │
     ▼
 ┌─────────────────┐
-│   LINT CHECK     │  eslint, prettier
+│   LINT CHECK     │  ruff check, ruff format
 │   ↓ pass         │
-│   TYPE CHECK     │  tsc --noEmit
+│   TYPE CHECK     │  ty check
 │   ↓ pass         │
-│   UNIT TESTS     │  jest/vitest
+│   UNIT TESTS     │  pytest
 │   ↓ pass         │
-│   BUILD          │  npm run build
+│   BUILD          │  uv build
 │   ↓ pass         │
 │   INTEGRATION    │  API/DB tests
 │   ↓ pass         │
-│   E2E (optional) │  Playwright/Cypress
+│   E2E (optional) │  Playwright
 │   ↓ pass         │
-│   SECURITY AUDIT │  npm audit
-│   ↓ pass         │
-│   BUNDLE SIZE    │  bundlesize check
+│   SECURITY AUDIT │  uv audit
 └─────────────────┘
     │
     ▼
@@ -73,28 +71,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-          cache: 'npm'
+          python-version: '3.12'
+
+      - uses: astral-sh/setup-uv@v4
 
       - name: Install dependencies
-        run: npm ci
+        run: uv sync --frozen
 
       - name: Lint
-        run: npm run lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
 
       - name: Type check
-        run: npx tsc --noEmit
+        run: uv run ty check
 
       - name: Test
-        run: npm test -- --coverage
+        run: uv run pytest --cov
 
       - name: Build
-        run: npm run build
+        run: uv build
 
       - name: Security audit
-        run: npm audit --audit-level=high
+        run: uv audit
 ```
 
 ### With Database Integration Tests
@@ -119,17 +121,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --frozen
       - name: Run migrations
-        run: npx prisma migrate deploy
+        run: uv run alembic upgrade head
         env:
           DATABASE_URL: postgresql://ci_user:${{ secrets.CI_DB_PASSWORD }}@localhost:5432/testdb
       - name: Integration tests
-        run: npm run test:integration
+        run: uv run pytest tests/integration
         env:
           DATABASE_URL: postgresql://ci_user:${{ secrets.CI_DB_PASSWORD }}@localhost:5432/testdb
 ```
@@ -143,17 +145,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - name: Install Playwright
-        run: npx playwright install --with-deps chromium
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --frozen
+      - name: Install Playwright browsers
+        run: uv run playwright install --with-deps chromium
       - name: Build
-        run: npm run build
+        run: uv build
       - name: Run E2E tests
-        run: npx playwright test
+        run: uv run pytest tests/e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -184,10 +186,10 @@ Agent fixes → pushes → CI runs again
 **Key patterns:**
 
 ```
-Lint failure → Agent runs `npm run lint --fix` and commits
-Type error  → Agent reads the error location and fixes the type
+Lint failure → Agent runs `uv run ruff check --fix .` and commits
+Type error   → Agent reads the error location and fixes the type
 Test failure → Agent follows debugging-and-error-recovery skill
-Build error → Agent checks config and dependencies
+Build error  → Agent checks config and dependencies
 ```
 
 ## Deployment Strategies
@@ -216,12 +218,11 @@ Feature flags decouple deployment from release. Deploy incomplete or risky featu
 - **Canary new features.** Enable for 1% of users, then 10%, then 100%.
 - **Run A/B tests.** Compare behavior with and without the feature.
 
-```typescript
-// Simple feature flag pattern
-if (featureFlags.isEnabled('new-checkout-flow', { userId })) {
-  return renderNewCheckout();
-}
-return renderLegacyCheckout();
+```python
+# Simple feature flag pattern
+if feature_flags.is_enabled("new-checkout-flow", user_id=user_id):
+    return render_new_checkout()
+return render_legacy_checkout()
 ```
 
 **Flag lifecycle:** Create → Enable for testing → Canary → Full rollout → Remove the flag and dead code. Flags that live forever become technical debt — set a cleanup date when you create them.
@@ -288,7 +289,7 @@ CI should never have production secrets. Use separate secrets for CI testing.
 # .github/dependabot.yml
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
@@ -313,7 +314,7 @@ When the pipeline exceeds 10 minutes, apply these strategies in order of impact:
 ```
 Slow CI pipeline?
 ├── Cache dependencies
-│   └── Use actions/cache or setup-node cache option for node_modules
+│   └── Use actions/cache or setup-python's cache option for .venv
 ├── Run jobs in parallel
 │   └── Split lint, typecheck, test, build into separate parallel jobs
 ├── Only run what changed
@@ -333,28 +334,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: 'npm' }
-      - run: npm ci
-      - run: npm run lint
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --frozen
+      - run: uv run ruff check .
 
   typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: 'npm' }
-      - run: npm ci
-      - run: npx tsc --noEmit
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --frozen
+      - run: uv run ty check
 
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: 'npm' }
-      - run: npm ci
-      - run: npm test -- --coverage
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --frozen
+      - run: uv run pytest --cov
 ```
 
 ## Common Rationalizations
