@@ -65,17 +65,20 @@ Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 ## CORS Configuration
 
-```typescript
-// Restrictive (recommended)
-cors({
-  origin: ['https://yourdomain.com', 'https://app.yourdomain.com'],
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-})
+```python
+# Restrictive (recommended) — FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-// NEVER use in production:
-cors({ origin: '*' })  // Allows any origin
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://yourdomain.com", "https://app.yourdomain.com"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+# NEVER use in production:
+# allow_origins=["*"]  # Allows any origin
 ```
 
 ## Data Protection
@@ -90,32 +93,38 @@ cors({ origin: '*' })  // Allows any origin
 
 ```bash
 # Audit dependencies
-npm audit
+uv audit
 
-# Fix automatically where possible
-npm audit fix
+# Check for critical vulnerabilities only
+uv audit --severity critical
 
-# Check for critical vulnerabilities
-npm audit --audit-level=critical
+# Upgrade a specific package
+uv add "package>=safe_version"
 
-# Keep dependencies updated
-npx npm-check-updates
+# Check for outdated packages
+uv pip list --outdated
 ```
 
 ## Error Handling
 
-```typescript
-// Production: generic error, no internals
-res.status(500).json({
-  error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' }
-});
+```python
+# Production: generic error, no internals (FastAPI)
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={"code": "INTERNAL_ERROR", "message": "Something went wrong"},
+    )
 
-// NEVER in production:
-res.status(500).json({
-  error: err.message,
-  stack: err.stack,         // Exposes internals
-  query: err.sql,           // Exposes database details
-});
+# NEVER in production:
+# return JSONResponse(
+#     status_code=500,
+#     content={
+#         "error": str(exc),         # Exposes internals
+#         "traceback": traceback.format_exc(),  # Exposes stack
+#         "query": exc.statement,    # Exposes database details
+#     },
+# )
 ```
 
 ## OWASP Top 10 Quick Reference
@@ -127,7 +136,7 @@ res.status(500).json({
 | 3 | Injection | Parameterized queries, input validation |
 | 4 | Insecure Design | Threat modeling, spec-driven development |
 | 5 | Security Misconfiguration | Security headers, minimal permissions, audit deps |
-| 6 | Vulnerable Components | `npm audit`, keep deps updated, minimal deps |
+| 6 | Vulnerable Components | `uv audit`, keep deps updated, minimal deps |
 | 7 | Auth Failures | Strong passwords, rate limiting, session management |
 | 8 | Data Integrity Failures | Verify updates/dependencies, signed artifacts |
 | 9 | Logging Failures | Log security events, don't log secrets |
