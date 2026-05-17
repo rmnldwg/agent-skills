@@ -216,9 +216,9 @@ Don't leave dead code lying around — it confuses future readers and agents. Bu
 
 ```
 DEAD CODE IDENTIFIED:
-- formatLegacyDate() in src/utils/date.ts — replaced by formatDate()
+- formatLegacyDate() in src/utils/date.py — replaced by format_date()
 - OldTaskCard component in src/components/ — replaced by TaskCard
-- LEGACY_API_URL constant in src/config.ts — no remaining references
+- LEGACY_API_URL constant in src/config.py — no remaining references
 → Safe to remove these?
 ```
 
@@ -260,7 +260,7 @@ Part of code review is dependency review:
 1. Does the existing stack solve this? (Often it does.)
 2. How large is the dependency? (Check bundle impact.)
 3. Is it actively maintained? (Check last commit, open issues.)
-4. Does it have known vulnerabilities? (`npm audit`)
+4. Does it have known vulnerabilities? (`uv audit`)
 5. What's the license? (Must be compatible with the project.)
 
 **Rule:** Prefer standard library and existing utilities over new dependencies. Every dependency is a liability.
