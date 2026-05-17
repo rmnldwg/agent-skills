@@ -62,31 +62,34 @@ Simplification that breaks project consistency is not simplification — it's ch
 
 Explicit code is better than compact code when the compact version requires a mental pause to parse.
 
-```typescript
-// UNCLEAR: Dense ternary chain
-const label = isNew ? 'New' : isUpdated ? 'Updated' : isArchived ? 'Archived' : 'Active';
+```python
+# UNCLEAR: Dense conditional expression chain
+label = "New" if is_new else "Updated" if is_updated else "Archived" if is_archived else "Active"
 
-// CLEAR: Readable mapping
-function getStatusLabel(item: Item): string {
-  if (item.isNew) return 'New';
-  if (item.isUpdated) return 'Updated';
-  if (item.isArchived) return 'Archived';
-  return 'Active';
-}
+# CLEAR: Readable function
+def get_status_label(item: Item) -> str:
+    if item.is_new:
+        return "New"
+    if item.is_updated:
+        return "Updated"
+    if item.is_archived:
+        return "Archived"
+    return "Active"
 ```
 
-```typescript
-// UNCLEAR: Chained reduces with inline logic
-const result = items.reduce((acc, item) => ({
-  ...acc,
-  [item.id]: { ...acc[item.id], count: (acc[item.id]?.count ?? 0) + 1 }
-}), {});
+```python
+# UNCLEAR: Chained reduce with inline logic
+from functools import reduce
+result = reduce(
+    lambda acc, item: {**acc, item.id: {**acc.get(item.id, {}), "count": acc.get(item.id, {}).get("count", 0) + 1}},
+    items, {}
+)
 
-// CLEAR: Named intermediate step
-const countById = new Map<string, number>();
-for (const item of items) {
-  countById.set(item.id, (countById.get(item.id) ?? 0) + 1);
-}
+# CLEAR: Named intermediate step
+from collections import defaultdict
+count_by_id: dict[str, int] = defaultdict(int)
+for item in items:
+    count_by_id[item.id] += 1
 ```
 
 ### 4. Maintain Balance
@@ -186,58 +189,43 @@ If the "simplified" version is harder to understand or review, revert. Not every
 
 ## Language-Specific Guidance
 
-### TypeScript / JavaScript
-
-```typescript
-// SIMPLIFY: Unnecessary async wrapper
-// Before
-async function getUser(id: string): Promise<User> {
-  return await userService.findById(id);
-}
-// After
-function getUser(id: string): Promise<User> {
-  return userService.findById(id);
-}
-
-// SIMPLIFY: Verbose conditional assignment
-// Before
-let displayName: string;
-if (user.nickname) {
-  displayName = user.nickname;
-} else {
-  displayName = user.fullName;
-}
-// After
-const displayName = user.nickname || user.fullName;
-
-// SIMPLIFY: Manual array building
-// Before
-const activeUsers: User[] = [];
-for (const user of users) {
-  if (user.isActive) {
-    activeUsers.push(user);
-  }
-}
-// After
-const activeUsers = users.filter((user) => user.isActive);
-
-// SIMPLIFY: Redundant boolean return
-// Before
-function isValid(input: string): boolean {
-  if (input.length > 0 && input.length < 100) {
-    return true;
-  }
-  return false;
-}
-// After
-function isValid(input: string): boolean {
-  return input.length > 0 && input.length < 100;
-}
-```
-
 ### Python
 
 ```python
+# SIMPLIFY: Unnecessary explicit return in comprehension-style function
+# Before
+def get_user(user_id: str) -> User:
+    return user_service.find_by_id(user_id)
+# After — inline the one-liner at the call site, or keep it only if the name adds clarity
+
+# SIMPLIFY: Verbose conditional assignment
+# Before
+if user.nickname:
+    display_name = user.nickname
+else:
+    display_name = user.full_name
+# After
+display_name = user.nickname or user.full_name
+
+# SIMPLIFY: Manual list building
+# Before
+active_users: list[User] = []
+for user in users:
+    if user.is_active:
+        active_users.append(user)
+# After
+active_users = [user for user in users if user.is_active]
+
+# SIMPLIFY: Redundant boolean return
+# Before
+def is_valid(input: str) -> bool:
+    if len(input) > 0 and len(input) < 100:
+        return True
+    return False
+# After
+def is_valid(input: str) -> bool:
+    return 0 < len(input) < 100
+
 # SIMPLIFY: Verbose dictionary building
 # Before
 result = {}
