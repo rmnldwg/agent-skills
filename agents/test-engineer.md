@@ -36,12 +36,11 @@ When asked to write a test for a bug:
 
 ### 4. Write Descriptive Tests
 
-```
-describe('[Module/Function name]', () => {
-  it('[expected behavior in plain English]', () => {
-    // Arrange → Act → Assert
-  });
-});
+```python
+class TestModuleFunctionName:
+    def test_expected_behavior_in_plain_english(self):
+        # Arrange → Act → Assert
+        ...
 ```
 
 ### 5. Cover These Scenarios
