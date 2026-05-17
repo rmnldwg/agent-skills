@@ -54,7 +54,7 @@ We need a primary database for the task management application. Key requirements
 - Managed hosting available (for small team, limited ops capacity)
 
 ## Decision
-Use PostgreSQL with Prisma ORM.
+Use PostgreSQL with SQLAlchemy ORM and Alembic for migrations.
 
 ## Alternatives Considered
 
@@ -74,7 +74,7 @@ Use PostgreSQL with Prisma ORM.
 - Rejected: PostgreSQL is the better fit for our feature requirements
 
 ## Consequences
-- Prisma provides type-safe database access and migration management
+- SQLAlchemy provides type-safe database access; Alembic handles schema migrations
 - We can use PostgreSQL's full-text search instead of adding Elasticsearch
 - Team needs PostgreSQL knowledge (standard skill, low risk)
 - Hosting on managed service (Supabase, Neon, or RDS)
@@ -95,72 +95,72 @@ PROPOSED → ACCEPTED → (SUPERSEDED or DEPRECATED)
 
 Comment the *why*, not the *what*:
 
-```typescript
-// BAD: Restates the code
-// Increment counter by 1
-counter += 1;
+```python
+# BAD: Restates the code
+# Increment counter by 1
+counter += 1
 
-// GOOD: Explains non-obvious intent
-// Rate limit uses a sliding window — reset counter at window boundary,
-// not on a fixed schedule, to prevent burst attacks at window edges
-if (now - windowStart > WINDOW_SIZE_MS) {
-  counter = 0;
-  windowStart = now;
-}
+# GOOD: Explains non-obvious intent
+# Rate limit uses a sliding window — reset counter at window boundary,
+# not on a fixed schedule, to prevent burst attacks at window edges
+if now - window_start > WINDOW_SIZE_SECONDS:
+    counter = 0
+    window_start = now
 ```
 
 ### When NOT to Comment
 
-```typescript
-// Don't comment self-explanatory code
-function calculateTotal(items: CartItem[]): number {
-  return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-}
+```python
+# Don't comment self-explanatory code
+def calculate_total(items: list[CartItem]) -> float:
+    return sum(item.price * item.quantity for item in items)
 
-// Don't leave TODO comments for things you should just do now
-// TODO: add error handling  ← Just add it
+# Don't leave TODO comments for things you should just do now
+# TODO: add error handling  ← Just add it
 
-// Don't leave commented-out code
-// const oldImplementation = () => { ... }  ← Delete it, git has history
+# Don't leave commented-out code
+# def old_implementation(): ...  ← Delete it, git has history
 ```
 
 ### Document Known Gotchas
 
-```typescript
-/**
- * IMPORTANT: This function must be called before the first render.
- * If called after hydration, it causes a flash of unstyled content
- * because the theme context isn't available during SSR.
- *
- * See ADR-003 for the full design rationale.
- */
-export function initializeTheme(theme: Theme): void {
-  // ...
-}
+```python
+def initialize_theme(theme: "Theme") -> None:
+    """
+    IMPORTANT: This function must be called before the first render.
+    If called after hydration, it causes a flash of unstyled content
+    because the theme context isn't available during SSR.
+
+    See ADR-003 for the full design rationale.
+    """
+    ...
 ```
 
 ## API Documentation
 
 For public APIs (REST, GraphQL, library interfaces):
 
-### Inline with Types (Preferred for TypeScript)
+### Inline with Docstrings (Preferred for Python)
 
-```typescript
-/**
- * Creates a new task.
- *
- * @param input - Task creation data (title required, description optional)
- * @returns The created task with server-generated ID and timestamps
- * @throws {ValidationError} If title is empty or exceeds 200 characters
- * @throws {AuthenticationError} If the user is not authenticated
- *
- * @example
- * const task = await createTask({ title: 'Buy groceries' });
- * console.log(task.id); // "task_abc123"
- */
-export async function createTask(input: CreateTaskInput): Promise<Task> {
-  // ...
-}
+```python
+async def create_task(input: CreateTaskInput) -> Task:
+    """Create a new task.
+
+    Args:
+        input: Task creation data (title required, description optional).
+
+    Returns:
+        The created task with server-generated ID and timestamps.
+
+    Raises:
+        ValidationError: If title is empty or exceeds 200 characters.
+        AuthenticationError: If the user is not authenticated.
+
+    Example:
+        task = await create_task(CreateTaskInput(title="Buy groceries"))
+        print(task.id)  # "task_abc123"
+    """
+    ...
 ```
 
 ### OpenAPI / Swagger for REST APIs
@@ -198,17 +198,17 @@ One-paragraph description of what this project does.
 
 ## Quick Start
 1. Clone the repo
-2. Install dependencies: `npm install`
+2. Install dependencies: `uv sync`
 3. Set up environment: `cp .env.example .env`
-4. Run the dev server: `npm run dev`
+4. Run the dev server: `uvicorn app.main:app --reload`
 
 ## Commands
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start development server |
-| `npm test` | Run tests |
-| `npm run build` | Production build |
-| `npm run lint` | Run linter |
+| `uvicorn app.main:app --reload` | Start development server |
+| `pytest` | Run tests |
+| `uv build` | Production build |
+| `ruff check .` | Run linter |
 
 ## Architecture
 Brief overview of the project structure and key design decisions.
