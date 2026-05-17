@@ -75,13 +75,13 @@ Cannot reproduce on demand:
 For test failures:
 ```bash
 # Run the specific failing test
-npm test -- --grep "test name"
+pytest -k "test name"
 
 # Run with verbose output
-npm test -- --verbose
+pytest -v
 
 # Run in isolation (rules out test pollution)
-npm test -- --testPathPattern="specific-file" --runInBand
+pytest tests/specific_file.py -p no:randomly
 ```
 
 ### Step 2: Localize
@@ -105,7 +105,7 @@ git bisect start
 git bisect bad                    # Current commit is broken
 git bisect good <known-good-sha> # This commit worked
 # Git will checkout midpoint commits; run your test at each
-git bisect run npm test -- --grep "failing test"
+git bisect run pytest -k "failing test"
 ```
 
 ### Step 3: Reduce
@@ -139,14 +139,13 @@ Ask: "Why does this happen?" until you reach the actual cause, not just where it
 
 Write a test that catches this specific failure:
 
-```typescript
-// The bug: task titles with special characters broke the search
-it('finds tasks with special characters in title', async () => {
-  await createTask({ title: 'Fix "quotes" & <brackets>' });
-  const results = await searchTasks('quotes');
-  expect(results).toHaveLength(1);
-  expect(results[0].title).toBe('Fix "quotes" & <brackets>');
-});
+```python
+# The bug: task titles with special characters broke the search
+def test_finds_tasks_with_special_characters_in_title():
+    create_task({"title": 'Fix "quotes" & <brackets>'})
+    results = search_tasks("quotes")
+    assert len(results) == 1
+    assert results[0].title == 'Fix "quotes" & <brackets>'
 ```
 
 This test will prevent the same bug from recurring. It should fail without the fix and pass with it.
@@ -157,16 +156,16 @@ After fixing, verify the complete scenario:
 
 ```bash
 # Run the specific test
-npm test -- --grep "specific test"
+pytest -k "specific test"
 
 # Run the full test suite (check for regressions)
-npm test
+pytest
 
-# Build the project (check for type/compilation errors)
-npm run build
+# Build the project (check for errors)
+uv build
 
 # Manual spot check if applicable
-npm run dev  # Verify in browser
+uvicorn myapp.main:app --reload  # Verify in browser
 ```
 
 ## Error-Specific Patterns
@@ -192,8 +191,8 @@ Build fails:
 ├── Type error → Read the error, check the types at the cited location
 ├── Import error → Check the module exists, exports match, paths are correct
 ├── Config error → Check build config files for syntax/schema issues
-├── Dependency error → Check package.json, run npm install
-└── Environment error → Check Node version, OS compatibility
+├── Dependency error → Check pyproject.toml, run uv sync
+└── Environment error → Check Python version, OS compatibility
 ```
 
 ### Runtime Error Triage
@@ -215,29 +214,30 @@ Runtime error:
 
 When under time pressure, use safe fallbacks:
 
-```typescript
-// Safe default + warning (instead of crashing)
-function getConfig(key: string): string {
-  const value = process.env[key];
-  if (!value) {
-    console.warn(`Missing config: ${key}, using default`);
-    return DEFAULTS[key] ?? '';
-  }
-  return value;
-}
+```python
+# Safe default + warning (instead of crashing)
+import os
+import logging
 
-// Graceful degradation (instead of broken feature)
-function renderChart(data: ChartData[]) {
-  if (data.length === 0) {
-    return <EmptyState message="No data available for this period" />;
-  }
-  try {
-    return <Chart data={data} />;
-  } catch (error) {
-    console.error('Chart render failed:', error);
-    return <ErrorState message="Unable to display chart" />;
-  }
-}
+logger = logging.getLogger(__name__)
+DEFAULTS: dict[str, str] = {}
+
+def get_config(key: str) -> str:
+    value = os.environ.get(key)
+    if not value:
+        logger.warning("Missing config: %s, using default", key)
+        return DEFAULTS.get(key, "")
+    return value
+
+# Graceful degradation (instead of broken feature)
+def render_chart(data: list[ChartData]) -> str:
+    if not data:
+        return render_empty_state("No data available for this period")
+    try:
+        return render_chart_impl(data)
+    except Exception as exc:
+        logger.error("Chart render failed: %s", exc)
+        return render_error_state("Unable to display chart")
 ```
 
 ## Instrumentation Guidelines
