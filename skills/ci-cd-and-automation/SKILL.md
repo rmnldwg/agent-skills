@@ -199,14 +199,16 @@ Build error  → Agent checks config and dependencies
 Every PR gets a preview deployment for manual testing:
 
 ```yaml
-# Deploy preview on PR (Vercel/Netlify/etc.)
+# Deploy preview on PR (e.g., Fly.io / Render / Railway)
 deploy-preview:
   runs-on: ubuntu-latest
   if: github.event_name == 'pull_request'
   steps:
     - uses: actions/checkout@v4
     - name: Deploy preview
-      run: npx vercel --token=${{ secrets.VERCEL_TOKEN }}
+      run: fly deploy --app my-app-pr-${{ github.event.pull_request.number }}
+      env:
+        FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 ```
 
 ### Feature Flags
@@ -266,7 +268,9 @@ jobs:
       - name: Rollback deployment
         run: |
           # Deploy the specified previous version
-          npx vercel rollback ${{ inputs.version }}
+          fly releases rollback ${{ inputs.version }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 ```
 
 ## Environment Management
