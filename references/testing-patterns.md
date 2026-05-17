@@ -7,6 +7,7 @@ Quick reference for common testing patterns across the stack. Use alongside the 
 - [Test Structure (Arrange-Act-Assert)](#test-structure-arrange-act-assert)
 - [Test Naming Conventions](#test-naming-conventions)
 - [Common Assertions](#common-assertions)
+- [Fixtures and Parametrize](#fixtures-and-parametrize)
 - [Mocking Patterns](#mocking-patterns)
 - [React/Component Testing](#reactcomponent-testing)
 - [API / Integration Testing](#api--integration-testing)
@@ -15,100 +16,168 @@ Quick reference for common testing patterns across the stack. Use alongside the 
 
 ## Test Structure (Arrange-Act-Assert)
 
-```typescript
-it('describes expected behavior', () => {
-  // Arrange: Set up test data and preconditions
-  const input = { title: 'Test Task', priority: 'high' };
+```python
+def test_creates_task_with_default_status():
+    # Arrange: Set up test data and preconditions
+    input_data = {"title": "Test Task", "priority": "high"}
 
-  // Act: Perform the action being tested
-  const result = createTask(input);
+    # Act: Perform the action being tested
+    result = create_task(input_data)
 
-  // Assert: Verify the outcome
-  expect(result.title).toBe('Test Task');
-  expect(result.priority).toBe('high');
-  expect(result.status).toBe('pending');
-});
+    # Assert: Verify the outcome
+    assert result.title == "Test Task"
+    assert result.priority == "high"
+    assert result.status == "pending"
 ```
 
 ## Test Naming Conventions
 
-```typescript
-// Pattern: [unit] [expected behavior] [condition]
-describe('TaskService.createTask', () => {
-  it('creates a task with default pending status', () => {});
-  it('throws ValidationError when title is empty', () => {});
-  it('trims whitespace from title', () => {});
-  it('generates a unique ID for each task', () => {});
-});
+```python
+# Pattern: test_[expected behavior]_[condition]
+class TestTaskServiceCreateTask:
+    def test_creates_task_with_default_pending_status(self): ...
+    def test_raises_validation_error_when_title_is_empty(self): ...
+    def test_trims_whitespace_from_title(self): ...
+    def test_generates_unique_id_for_each_task(self): ...
 ```
 
 ## Common Assertions
 
-```typescript
-// Equality
-expect(result).toBe(expected);           // Strict equality (===)
-expect(result).toEqual(expected);        // Deep equality (objects/arrays)
-expect(result).toStrictEqual(expected);  // Deep equality + type matching
+```python
+# Equality
+assert result == expected            # Value equality
+assert result is expected            # Identity (use for None/True/False)
+assert result is None
+assert result is not None
 
-// Truthiness
-expect(result).toBeTruthy();
-expect(result).toBeFalsy();
-expect(result).toBeNull();
-expect(result).toBeDefined();
-expect(result).toBeUndefined();
+# Numbers
+assert result > 5
+assert result <= 10
+import math
+assert math.isclose(result, 0.3, rel_tol=1e-5)  # Floating point
 
-// Numbers
-expect(result).toBeGreaterThan(5);
-expect(result).toBeLessThanOrEqual(10);
-expect(result).toBeCloseTo(0.3, 5);      // Floating point
+# Strings
+import re
+assert re.search(r"pattern", result)
+assert "substring" in result
 
-// Strings
-expect(result).toMatch(/pattern/);
-expect(result).toContain('substring');
+# Collections
+assert item in collection
+assert len(collection) == 3
+assert result == {"key": "value", **expected_fields}
 
-// Arrays / Objects
-expect(array).toContain(item);
-expect(array).toHaveLength(3);
-expect(object).toHaveProperty('key', 'value');
+# Exceptions
+import pytest
+with pytest.raises(ValidationError):
+    fn()
 
-// Errors
-expect(() => fn()).toThrow();
-expect(() => fn()).toThrow(ValidationError);
-expect(() => fn()).toThrow('specific message');
+with pytest.raises(ValidationError, match="specific message"):
+    fn()
 
-// Async
-await expect(asyncFn()).resolves.toBe(value);
-await expect(asyncFn()).rejects.toThrow(Error);
+# Async
+import pytest
+@pytest.mark.asyncio
+async def test_async_fn():
+    result = await async_fn()
+    assert result == expected_value
+
+# Check pytest-asyncio raises
+@pytest.mark.asyncio
+async def test_async_raises():
+    with pytest.raises(ValueError):
+        await failing_async_fn()
+```
+
+## Fixtures and Parametrize
+
+### Fixtures
+
+```python
+import pytest
+
+@pytest.fixture
+def sample_task():
+    return {"id": "task-1", "title": "Buy groceries", "status": "pending"}
+
+@pytest.fixture
+def db_session():
+    """Provide a transactional test database session."""
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+        session.rollback()
+
+def test_complete_task(sample_task, db_session):
+    task = db_session.add(Task(**sample_task))
+    db_session.commit()
+    result = complete_task(db_session, sample_task["id"])
+    assert result.status == "completed"
+```
+
+### Parametrize
+
+```python
+import pytest
+
+@pytest.mark.parametrize("title,expected_error", [
+    ("", "Title is required"),
+    ("a" * 201, "Title exceeds 200 characters"),
+    ("  ", "Title cannot be blank"),
+])
+def test_create_task_validates_title(title, expected_error):
+    with pytest.raises(ValidationError, match=expected_error):
+        create_task({"title": title})
+```
+
+### conftest.py
+
+```python
+# tests/conftest.py — shared fixtures available to all tests
+import pytest
+from fastapi.testclient import TestClient
+from app.main import app
+
+@pytest.fixture(scope="session")
+def client():
+    return TestClient(app)
+
+@pytest.fixture(autouse=True)
+def reset_db():
+    """Reset database state before each test."""
+    yield
+    clear_test_database()
 ```
 
 ## Mocking Patterns
 
-### Mock Functions
+### Mock Functions (pytest-mock)
 
-```typescript
-const mockFn = jest.fn();
-mockFn.mockReturnValue(42);
-mockFn.mockResolvedValue({ data: 'test' });
-mockFn.mockImplementation((x) => x * 2);
+```python
+def test_sends_notification_on_task_completion(mocker):
+    mock_notify = mocker.patch("app.tasks.send_notification")
+    complete_task("task-1")
+    mock_notify.assert_called_once_with(user_id="user-1", task_id="task-1")
 
-expect(mockFn).toHaveBeenCalled();
-expect(mockFn).toHaveBeenCalledWith('arg1', 'arg2');
-expect(mockFn).toHaveBeenCalledTimes(3);
+def test_returns_cached_result(mocker):
+    mock_fetch = mocker.patch("app.tasks.fetch_from_db", return_value={"id": "1"})
+    result = get_task("1")
+    assert result == {"id": "1"}
+    mock_fetch.assert_called_once()
 ```
 
-### Mock Modules
+### Monkeypatch (built-in)
 
-```typescript
-// Mock an entire module
-jest.mock('./database', () => ({
-  query: jest.fn().mockResolvedValue([{ id: 1, title: 'Test' }]),
-}));
+```python
+def test_uses_env_feature_flag(monkeypatch):
+    monkeypatch.setenv("FEATURE_NEW_DASHBOARD", "true")
+    assert is_feature_enabled("new_dashboard") is True
 
-// Mock specific exports
-jest.mock('./utils', () => ({
-  ...jest.requireActual('./utils'),
-  generateId: jest.fn().mockReturnValue('test-id'),
-}));
+def test_patches_time(monkeypatch):
+    import app.tasks
+    monkeypatch.setattr(app.tasks, "get_current_time", lambda: 1_700_000_000)
+    result = create_task_with_timestamp({"title": "Test"})
+    assert result.created_at == 1_700_000_000
 ```
 
 ### Mock at Boundaries Only
@@ -156,70 +225,64 @@ describe('TaskForm', () => {
 
 ## API / Integration Testing
 
-```typescript
-import request from 'supertest';
-import { app } from '../src/app';
+```python
+from fastapi.testclient import TestClient
+from app.main import app
 
-describe('POST /api/tasks', () => {
-  it('creates a task and returns 201', async () => {
-    const response = await request(app)
-      .post('/api/tasks')
-      .send({ title: 'Test Task' })
-      .set('Authorization', `Bearer ${testToken}`)
-      .expect(201);
+client = TestClient(app)
 
-    expect(response.body).toMatchObject({
-      id: expect.any(String),
-      title: 'Test Task',
-      status: 'pending',
-    });
-  });
+def test_create_task_returns_201():
+    response = client.post(
+        "/api/tasks",
+        json={"title": "Test Task"},
+        headers={"Authorization": f"Bearer {TEST_TOKEN}"},
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert isinstance(body["id"], str)
+    assert body["title"] == "Test Task"
+    assert body["status"] == "pending"
 
-  it('returns 422 for invalid input', async () => {
-    const response = await request(app)
-      .post('/api/tasks')
-      .send({ title: '' })
-      .set('Authorization', `Bearer ${testToken}`)
-      .expect(422);
+def test_create_task_returns_422_for_invalid_input():
+    response = client.post(
+        "/api/tasks",
+        json={"title": ""},
+        headers={"Authorization": f"Bearer {TEST_TOKEN}"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "string_too_short"
 
-    expect(response.body.error.code).toBe('VALIDATION_ERROR');
-  });
-
-  it('returns 401 without authentication', async () => {
-    await request(app)
-      .post('/api/tasks')
-      .send({ title: 'Test' })
-      .expect(401);
-  });
-});
+def test_create_task_returns_401_without_auth():
+    response = client.post("/api/tasks", json={"title": "Test"})
+    assert response.status_code == 401
 ```
 
 ## E2E Testing (Playwright)
 
-```typescript
-import { test, expect } from '@playwright/test';
+```python
+import pytest
+from playwright.sync_api import Page, expect
 
-test('user can create and complete a task', async ({ page }) => {
-  // Navigate and authenticate
-  await page.goto('/');
-  await page.fill('[name="email"]', 'test@example.com');
-  await page.fill('[name="password"]', 'testpass123');
-  await page.click('button:has-text("Log in")');
+def test_user_can_create_and_complete_task(page: Page):
+    # Navigate and authenticate
+    page.goto("/")
+    page.fill('[name="email"]', "test@example.com")
+    page.fill('[name="password"]', "testpass123")
+    page.click('button:has-text("Log in")')
 
-  // Create a task
-  await page.click('button:has-text("New Task")');
-  await page.fill('[name="title"]', 'Buy groceries');
-  await page.click('button:has-text("Create")');
+    # Create a task
+    page.click('button:has-text("New Task")')
+    page.fill('[name="title"]', "Buy groceries")
+    page.click('button:has-text("Create")')
 
-  // Verify task appears
-  await expect(page.locator('text=Buy groceries')).toBeVisible();
+    # Verify task appears
+    expect(page.locator("text=Buy groceries")).to_be_visible()
 
-  // Complete the task
-  await page.click('[aria-label="Complete Buy groceries"]');
-  await expect(page.locator('text=Buy groceries')).toHaveCSS(
-    'text-decoration-line', 'line-through'
-  );
-});
+    # Complete the task
+    page.click('[aria-label="Complete Buy groceries"]')
+    expect(page.locator("text=Buy groceries")).to_have_css(
+        "text-decoration-line", "line-through"
+    )
 ```
 
 ## Test Anti-Patterns
@@ -228,9 +291,9 @@ test('user can create and complete a task', async ({ page }) => {
 |---|---|---|
 | Testing implementation details | Breaks on refactor | Test inputs/outputs |
 | Snapshot everything | No one reviews snapshot diffs | Assert specific values |
-| Shared mutable state | Tests pollute each other | Setup/teardown per test |
+| Shared mutable state | Tests pollute each other | Use fixtures with function scope |
 | Testing third-party code | Wastes time, not your bug | Mock the boundary |
 | Skipping tests to pass CI | Hides real bugs | Fix or delete the test |
-| Using `test.skip` permanently | Dead code | Remove or fix it |
+| Using `pytest.mark.skip` permanently | Dead code | Remove or fix it |
 | Overly broad assertions | Doesn't catch regressions | Be specific |
 | No async error handling | Swallowed errors, false passes | Always `await` async tests |
