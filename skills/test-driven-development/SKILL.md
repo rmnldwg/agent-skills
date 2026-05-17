@@ -36,36 +36,37 @@ Write a failing test before writing the code that makes it pass. For bug fixes, 
 
 Write the test first. It must fail. A test that passes immediately proves nothing.
 
-```typescript
-// RED: This test fails because createTask doesn't exist yet
-describe('TaskService', () => {
-  it('creates a task with title and default status', async () => {
-    const task = await taskService.createTask({ title: 'Buy groceries' });
+```python
+# RED: This test fails because create_task doesn't exist yet
+from datetime import datetime
 
-    expect(task.id).toBeDefined();
-    expect(task.title).toBe('Buy groceries');
-    expect(task.status).toBe('pending');
-    expect(task.createdAt).toBeInstanceOf(Date);
-  });
-});
+def test_create_task_with_default_status():
+    task = task_service.create_task({"title": "Buy groceries"})
+
+    assert task["id"] is not None
+    assert task["title"] == "Buy groceries"
+    assert task["status"] == "pending"
+    assert isinstance(task["created_at"], datetime)
 ```
 
 ### Step 2: GREEN — Make It Pass
 
 Write the minimum code to make the test pass. Don't over-engineer:
 
-```typescript
-// GREEN: Minimal implementation
-export async function createTask(input: { title: string }): Promise<Task> {
-  const task = {
-    id: generateId(),
-    title: input.title,
-    status: 'pending' as const,
-    createdAt: new Date(),
-  };
-  await db.tasks.insert(task);
-  return task;
-}
+```python
+# GREEN: Minimal implementation
+from datetime import datetime, UTC
+import uuid
+
+def create_task(input: dict) -> dict:
+    task = {
+        "id": str(uuid.uuid4()),
+        "title": input["title"],
+        "status": "pending",
+        "created_at": datetime.now(UTC),
+    }
+    db.tasks.insert(task)
+    return task
 ```
 
 ### Step 3: REFACTOR — Clean Up
@@ -104,27 +105,25 @@ Bug report arrives
 
 **Example:**
 
-```typescript
-// Bug: "Completing a task doesn't update the completedAt timestamp"
+```python
+# Bug: "Completing a task doesn't update the completed_at timestamp"
 
-// Step 1: Write the reproduction test (it should FAIL)
-it('sets completedAt when task is completed', async () => {
-  const task = await taskService.createTask({ title: 'Test' });
-  const completed = await taskService.completeTask(task.id);
+# Step 1: Write the reproduction test (it should FAIL)
+def test_complete_task_sets_completed_at():
+    task = task_service.create_task({"title": "Test"})
+    completed = task_service.complete_task(task["id"])
 
-  expect(completed.status).toBe('completed');
-  expect(completed.completedAt).toBeInstanceOf(Date);  // This fails → bug confirmed
-});
+    assert completed["status"] == "completed"
+    assert isinstance(completed["completed_at"], datetime)  # This fails → bug confirmed
 
-// Step 2: Fix the bug
-export async function completeTask(id: string): Promise<Task> {
-  return db.tasks.update(id, {
-    status: 'completed',
-    completedAt: new Date(),  // This was missing
-  });
-}
+# Step 2: Fix the bug
+def complete_task(task_id: str) -> dict:
+    return db.tasks.update(task_id, {
+        "status": "completed",
+        "completed_at": datetime.now(UTC),  # This was missing
+    })
 
-// Step 3: Test passes → bug fixed, regression guarded
+# Step 3: Test passes → bug fixed, regression guarded
 ```
 
 ## The Test Pyramid
@@ -177,42 +176,35 @@ Is it a critical user flow that must work end-to-end?
 
 Assert on the *outcome* of an operation, not on which methods were called internally. Tests that verify method call sequences break when you refactor, even if the behavior is unchanged.
 
-```typescript
-// Good: Tests what the function does (state-based)
-it('returns tasks sorted by creation date, newest first', async () => {
-  const tasks = await listTasks({ sortBy: 'createdAt', sortOrder: 'desc' });
-  expect(tasks[0].createdAt.getTime())
-    .toBeGreaterThan(tasks[1].createdAt.getTime());
-});
+```python
+# Good: Tests what the function does (state-based)
+def test_list_tasks_sorted_newest_first():
+    tasks = list_tasks(sort_by="created_at", sort_order="desc")
+    assert tasks[0].created_at > tasks[1].created_at
 
-// Bad: Tests how the function works internally (interaction-based)
-it('calls db.query with ORDER BY created_at DESC', async () => {
-  await listTasks({ sortBy: 'createdAt', sortOrder: 'desc' });
-  expect(db.query).toHaveBeenCalledWith(
-    expect.stringContaining('ORDER BY created_at DESC')
-  );
-});
+# Bad: Tests how the function works internally (interaction-based)
+def test_list_tasks_calls_query_with_order_by(mocker):
+    mock_query = mocker.patch("myapp.db.query")
+    list_tasks(sort_by="created_at", sort_order="desc")
+    assert "ORDER BY created_at DESC" in mock_query.call_args[0][0]
 ```
 
 ### DAMP Over DRY in Tests
 
 In production code, DRY (Don't Repeat Yourself) is usually right. In tests, **DAMP (Descriptive And Meaningful Phrases)** is better. A test should read like a specification — each test should tell a complete story without requiring the reader to trace through shared helpers.
 
-```typescript
-// DAMP: Each test is self-contained and readable
-it('rejects tasks with empty titles', () => {
-  const input = { title: '', assignee: 'user-1' };
-  expect(() => createTask(input)).toThrow('Title is required');
-});
+```python
+# DAMP: Each test is self-contained and readable
+def test_rejects_empty_titles():
+    with pytest.raises(ValueError, match="Title is required"):
+        create_task({"title": "", "assignee": "user-1"})
 
-it('trims whitespace from titles', () => {
-  const input = { title: '  Buy groceries  ', assignee: 'user-1' };
-  const task = createTask(input);
-  expect(task.title).toBe('Buy groceries');
-});
+def test_trims_whitespace_from_titles():
+    task = create_task({"title": "  Buy groceries  ", "assignee": "user-1"})
+    assert task.title == "Buy groceries"
 
-// Over-DRY: Shared setup obscures what each test actually verifies
-// (Don't do this just to avoid repeating the input shape)
+# Over-DRY: Shared setup obscures what each test actually verifies
+# (Don't do this just to avoid repeating the input shape)
 ```
 
 Duplication in tests is acceptable when it makes each test independently understandable.
@@ -233,55 +225,53 @@ Preference order (most to least preferred):
 
 ### Use the Arrange-Act-Assert Pattern
 
-```typescript
-it('marks overdue tasks when deadline has passed', () => {
-  // Arrange: Set up the test scenario
-  const task = createTask({
-    title: 'Test',
-    deadline: new Date('2025-01-01'),
-  });
+```python
+def test_marks_overdue_tasks_when_deadline_passed():
+    # Arrange: Set up the test scenario
+    task = create_task(
+        title="Test",
+        deadline=datetime(2025, 1, 1, tzinfo=UTC),
+    )
 
-  // Act: Perform the action being tested
-  const result = checkOverdue(task, new Date('2025-01-02'));
+    # Act: Perform the action being tested
+    result = check_overdue(task, as_of=datetime(2025, 1, 2, tzinfo=UTC))
 
-  // Assert: Verify the outcome
-  expect(result.isOverdue).toBe(true);
-});
+    # Assert: Verify the outcome
+    assert result.is_overdue is True
 ```
 
 ### One Assertion Per Concept
 
-```typescript
-// Good: Each test verifies one behavior
-it('rejects empty titles', () => { ... });
-it('trims whitespace from titles', () => { ... });
-it('enforces maximum title length', () => { ... });
+```python
+# Good: Each test verifies one behavior
+def test_rejects_empty_titles(): ...
+def test_trims_whitespace_from_titles(): ...
+def test_enforces_maximum_title_length(): ...
 
-// Bad: Everything in one test
-it('validates titles correctly', () => {
-  expect(() => createTask({ title: '' })).toThrow();
-  expect(createTask({ title: '  hello  ' }).title).toBe('hello');
-  expect(() => createTask({ title: 'a'.repeat(256) })).toThrow();
-});
+# Bad: Everything in one test
+def test_validates_titles_correctly():
+    with pytest.raises(ValueError):
+        create_task(title="")
+    assert create_task(title="  hello  ").title == "hello"
+    with pytest.raises(ValueError):
+        create_task(title="a" * 256)
 ```
 
 ### Name Tests Descriptively
 
-```typescript
-// Good: Reads like a specification
-describe('TaskService.completeTask', () => {
-  it('sets status to completed and records timestamp', ...);
-  it('throws NotFoundError for non-existent task', ...);
-  it('is idempotent — completing an already-completed task is a no-op', ...);
-  it('sends notification to task assignee', ...);
-});
+```python
+# Good: Reads like a specification
+class TestTaskServiceCompleteTask:
+    def test_sets_status_to_completed_and_records_timestamp(self): ...
+    def test_raises_not_found_for_nonexistent_task(self): ...
+    def test_idempotent_completing_already_completed_task_is_no_op(self): ...
+    def test_sends_notification_to_task_assignee(self): ...
 
-// Bad: Vague names
-describe('TaskService', () => {
-  it('works', ...);
-  it('handles errors', ...);
-  it('test 3', ...);
-});
+# Bad: Vague names
+class TestTaskService:
+    def test_works(self): ...
+    def test_handles_errors(self): ...
+    def test_3(self): ...
 ```
 
 ## Test Anti-Patterns to Avoid
@@ -374,7 +364,7 @@ For detailed testing patterns, examples, and anti-patterns across frameworks, se
 After completing any implementation:
 
 - [ ] Every new behavior has a corresponding test
-- [ ] All tests pass: `npm test`
+- [ ] All tests pass: `pytest`
 - [ ] Bug fixes include a reproduction test that failed before the fix
 - [ ] Test names describe the behavior being verified
 - [ ] No tests were skipped or disabled
