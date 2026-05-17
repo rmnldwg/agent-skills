@@ -26,13 +26,13 @@ Ship with confidence. The goal is not just to deploy — it's to deploy safely, 
 - [ ] Lint and type checking pass
 - [ ] Code reviewed and approved
 - [ ] No TODO comments that should be resolved before launch
-- [ ] No `console.log` debugging statements in production code
+- [ ] No debug `print()` statements in production code
 - [ ] Error handling covers expected failure modes
 
 ### Security
 
 - [ ] No secrets in code or version control
-- [ ] `npm audit` shows no critical or high vulnerabilities
+- [ ] `uv audit` shows no critical or high vulnerabilities
 - [ ] Input validation on all user-facing endpoints
 - [ ] Authentication and authorization checks in place
 - [ ] Security headers configured (CSP, HSTS, etc.)
@@ -78,17 +78,16 @@ Ship with confidence. The goal is not just to deploy — it's to deploy safely, 
 
 Ship behind feature flags to decouple deployment from release:
 
-```typescript
-// Feature flag check
-const flags = await getFeatureFlags(userId);
+```python
+# Feature flag check
+flags = get_feature_flags(user_id)
 
-if (flags.taskSharing) {
-  // New feature: task sharing
-  return <TaskSharingPanel task={task} />;
-}
+if flags.get("task_sharing"):
+    # New feature: task sharing
+    return render_task_sharing_panel(task)
 
-// Default: existing behavior
-return null;
+# Default: existing behavior
+return None
 ```
 
 **Feature flag lifecycle:**
@@ -187,39 +186,34 @@ Client metrics:
 
 ### Error Reporting
 
-```typescript
-// Set up error boundary with reporting
-class ErrorBoundary extends React.Component {
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
-    // Report to error tracking service
-    reportError(error, {
-      componentStack: info.componentStack,
-      userId: getCurrentUser()?.id,
-      page: window.location.pathname,
-    });
-  }
+```python
+import logging
+from fastapi import Request
+from fastapi.responses import JSONResponse
 
-  render() {
-    if (this.state.hasError) {
-      return <ErrorFallback onRetry={() => this.setState({ hasError: false })} />;
-    }
-    return this.props.children;
-  }
-}
+logger = logging.getLogger(__name__)
 
-// Server-side error reporting
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-  reportError(err, {
-    method: req.method,
-    url: req.url,
-    userId: req.user?.id,
-  });
+# Server-side error reporting (FastAPI exception handler)
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    user_id = getattr(request.state, "user_id", None)
+    logger.error(
+        "Unhandled exception",
+        exc_info=exc,
+        extra={
+            "method": request.method,
+            "url": str(request.url),
+            "user_id": user_id,
+        },
+    )
+    # Report to error tracking service
+    report_error(exc, method=request.method, url=str(request.url), user_id=user_id)
 
-  // Don't expose internals to users
-  res.status(500).json({
-    error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' },
-  });
-});
+    # Don't expose internals to users
+    return JSONResponse(
+        status_code=500,
+        content={"code": "INTERNAL_ERROR", "message": "Something went wrong"},
+    )
 ```
 
 ### Post-Launch Verification
@@ -255,7 +249,7 @@ Every deployment needs a rollback plan before it happens:
 3. Communicate: notify team of rollback
 
 ### Database Considerations
-- Migration [X] has a rollback: `npx prisma migrate rollback`
+- Migration [X] has a rollback: `alembic downgrade -1`
 - Data inserted by new feature: [preserved / cleaned up]
 
 ### Time to Rollback
