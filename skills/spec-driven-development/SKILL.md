@@ -41,7 +41,7 @@ Start with a high-level vision. Ask the human clarifying questions until require
 ASSUMPTIONS I'M MAKING:
 1. This is a web application (not native mobile)
 2. Authentication uses session-based cookies (not JWT)
-3. The database is PostgreSQL (based on existing Prisma schema)
+3. The database is PostgreSQL (based on existing Alembic migration history)
 4. We're targeting modern browsers only (no IE11)
 → Correct me now or I'll proceed with these.
 ```
@@ -54,16 +54,17 @@ Don't silently fill in ambiguous requirements. The spec's entire purpose is to s
 
 2. **Commands** — Full executable commands with flags, not just tool names.
    ```
-   Build: npm run build
-   Test: npm test -- --coverage
-   Lint: npm run lint --fix
-   Dev: npm run dev
+   Build: uv build
+   Test: pytest --cov
+   Lint: ruff check . --fix
+   Dev: uvicorn app.main:app --reload
+   Type check: ty check
    ```
 
 3. **Project Structure** — Where source code lives, where tests go, where docs belong.
    ```
    src/           → Application source code
-   src/components → React components
+   src/api        → FastAPI routers
    src/lib        → Shared utilities
    tests/         → Unit and integration tests
    e2e/           → End-to-end tests
