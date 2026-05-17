@@ -65,9 +65,10 @@ onCLS(console.log);
 # Database query logging with timing
 
 # Simple timing
-console.time('db-query');
-const result = await db.query(...);
-console.timeEnd('db-query');
+import time
+start = time.perf_counter()
+result = db.execute(query)
+print(f"db-query: {time.perf_counter() - start:.3f}s")
 ```
 
 ### Where to Start Measuring
@@ -122,31 +123,31 @@ Common bottlenecks by category:
 
 #### N+1 Queries (Backend)
 
-```typescript
-// BAD: N+1 — one query per task for the owner
-const tasks = await db.tasks.findMany();
-for (const task of tasks) {
-  task.owner = await db.users.findUnique({ where: { id: task.ownerId } });
-}
+```python
+# BAD: N+1 — one query per task for the owner
+tasks = session.scalars(select(Task)).all()
+for task in tasks:
+    task.owner = session.get(User, task.owner_id)
 
-// GOOD: Single query with join/include
-const tasks = await db.tasks.findMany({
-  include: { owner: true },
-});
+# GOOD: Single query with eager loading
+tasks = session.scalars(
+    select(Task).options(selectinload(Task.owner))
+).all()
 ```
 
 #### Unbounded Data Fetching
 
-```typescript
-// BAD: Fetching all records
-const allTasks = await db.tasks.findMany();
+```python
+# BAD: Fetching all records
+all_tasks = session.scalars(select(Task)).all()
 
-// GOOD: Paginated with limits
-const tasks = await db.tasks.findMany({
-  take: 20,
-  skip: (page - 1) * 20,
-  orderBy: { createdAt: 'desc' },
-});
+# GOOD: Paginated with limits
+tasks = session.scalars(
+    select(Task)
+    .order_by(Task.created_at.desc())
+    .limit(20)
+    .offset((page - 1) * 20)
+).all()
 ```
 
 #### Missing Image Optimization (Frontend)
@@ -264,29 +265,31 @@ function App() {
 
 #### Missing Caching (Backend)
 
-```typescript
-// Cache frequently-read, rarely-changed data
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-let cachedConfig: AppConfig | null = null;
-let cacheExpiry = 0;
+```python
+import time
+from functools import lru_cache
 
-async function getAppConfig(): Promise<AppConfig> {
-  if (cachedConfig && Date.now() < cacheExpiry) {
-    return cachedConfig;
-  }
-  cachedConfig = await db.config.findFirst();
-  cacheExpiry = Date.now() + CACHE_TTL;
-  return cachedConfig;
-}
+CACHE_TTL = 5 * 60  # 5 minutes
+_cached_config: "AppConfig | None" = None
+_cache_expiry: float = 0.0
 
-// HTTP caching headers for static assets
-app.use('/static', express.static('public', {
-  maxAge: '1y',           // Cache for 1 year
-  immutable: true,        // Never revalidate (use content hashing in filenames)
-}));
+async def get_app_config() -> "AppConfig":
+    global _cached_config, _cache_expiry
+    if _cached_config and time.monotonic() < _cache_expiry:
+        return _cached_config
+    _cached_config = await db_fetch_config()
+    _cache_expiry = time.monotonic() + CACHE_TTL
+    return _cached_config
 
-// Cache-Control for API responses
-res.set('Cache-Control', 'public, max-age=300'); // 5 minutes
+# HTTP caching headers for static assets (FastAPI / Starlette)
+from fastapi.staticfiles import StaticFiles
+app.mount("/static", StaticFiles(directory="public"), name="static")
+
+# Cache-Control for API responses
+@app.get("/api/summary")
+async def get_summary(response: Response):
+    response.headers["Cache-Control"] = "public, max-age=300"  # 5 minutes
+    return {...}
 ```
 
 ## Performance Budget
