@@ -40,9 +40,9 @@ DETECT ──→ FETCH ──→ IMPLEMENT ──→ CITE
 Read the project's dependency file to identify exact versions:
 
 ```
+pyproject.toml / requirements.txt → Python/FastAPI/Django/Flask
 package.json    → Node/React/Vue/Angular/Svelte
 composer.json   → PHP/Symfony/Laravel
-requirements.txt / pyproject.toml → Python/Django/Flask
 go.mod          → Go
 Cargo.toml      → Rust
 Gemfile         → Ruby/Rails
@@ -52,9 +52,9 @@ State what you found explicitly:
 
 ```
 STACK DETECTED:
-- React 19.1.0 (from package.json)
-- Vite 6.2.0
-- Tailwind CSS 4.0.3
+- Python 3.12.3 (from pyproject.toml)
+- FastAPI 0.115.0
+- SQLAlchemy 2.0.36
 → Fetching official docs for the relevant patterns.
 ```
 
@@ -107,13 +107,16 @@ Write code that matches what the documentation shows:
 
 ```
 CONFLICT DETECTED:
-The existing codebase uses useState for form loading state,
-but React 19 docs recommend useActionState for this pattern.
-(Source: react.dev/reference/react/useActionState)
+The existing codebase raises raw exceptions for validation errors,
+but FastAPI 0.115 docs recommend using HTTPException or custom exception
+handlers for consistent error responses.
+(Source: fastapi.tiangolo.com/tutorial/handling-errors/)
 
 Options:
-A) Use the modern pattern (useActionState) — consistent with current docs
-B) Match existing code (useState) — consistent with codebase
+A) Follow the docs — use HTTPException or a custom exception handler
+B) Match existing code — raise raw exceptions, update docs to reflect intent
+C) Ask — this seems like an intentional decision I shouldn't override
+
 → Which approach do you prefer?
 ```
 
@@ -125,22 +128,22 @@ Every framework-specific pattern gets a citation. The user must be able to verif
 
 **In code comments:**
 
-```typescript
-// React 19 form handling with useActionState
-// Source: https://react.dev/reference/react/useActionState#usage
-const [state, formAction, isPending] = useActionState(submitOrder, initialState);
+```python
+# FastAPI 0.115 dependency injection for auth
+# Source: https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/#update-the-dependencies
+async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
+    ...
 ```
 
 **In conversation:**
 
 ```
-I'm using useActionState instead of manual useState for the
-form submission state. React 19 replaced the manual
-isPending/setIsPending pattern with this hook.
+I'm using Depends(oauth2_scheme) instead of a manual header check for the
+auth dependency. FastAPI 0.115 recommends this pattern for OAuth2 JWT flows.
 
-Source: https://react.dev/blog/2024/12/05/react-19#actions
-"useTransition now supports async functions [...] to handle
-pending states automatically"
+Source: https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/
+"OAuth2 with Password (and hashing), Bearer with JWT tokens [...] use
+Depends with your oauth2_scheme to extract and validate the token."
 ```
 
 **Citation rules:**
