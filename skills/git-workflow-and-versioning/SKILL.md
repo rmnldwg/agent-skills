@@ -71,8 +71,8 @@ Commit messages explain the *why*, not just the *what*:
 feat: add email validation to registration endpoint
 
 Prevents invalid email formats from reaching the database.
-Uses Zod schema validation at the route handler level,
-consistent with existing validation patterns in auth.ts.
+Uses Pydantic schema validation at the route handler level,
+consistent with existing validation patterns in auth.py.
 
 # Bad: Describes what's obvious from the diff
 update auth.ts
@@ -194,16 +194,16 @@ After any modification, provide a structured summary. This makes review easier, 
 
 ```
 CHANGES MADE:
-- src/routes/tasks.ts: Added validation middleware to POST endpoint
-- src/lib/validation.ts: Added TaskCreateSchema using Zod
+- src/routes/tasks.py: Added validation middleware to POST endpoint
+- src/lib/validation.py: Added TaskCreateSchema using Pydantic
 
 THINGS I DIDN'T TOUCH (intentionally):
-- src/routes/auth.ts: Has similar validation gap but out of scope
-- src/middleware/error.ts: Error format could be improved (separate task)
+- src/routes/auth.py: Has similar validation gap but out of scope
+- src/middleware/error.py: Error format could be improved (separate task)
 
 POTENTIAL CONCERNS:
-- The Zod schema is strict — rejects extra fields. Confirm this is desired.
-- Added zod as a dependency (72KB gzipped) — already in package.json
+- The Pydantic schema is strict — rejects extra fields. Confirm this is desired.
+- Added pydantic as a dependency — already in pyproject.toml
 ```
 
 This pattern catches wrong assumptions early and gives reviewers a clear map of the change. The "DIDN'T TOUCH" section is especially important — it shows you exercised scope discipline and didn't go on an unsolicited renovation.
@@ -220,32 +220,38 @@ git diff --staged
 git diff --staged | grep -i "password\|secret\|api_key\|token"
 
 # 3. Run tests
-npm test
+pytest
 
 # 4. Run linting
-npm run lint
+ruff check .
 
 # 5. Run type checking
-npx tsc --noEmit
+ty check
 ```
 
 Automate this with git hooks:
 
-```json
-// package.json (using lint-staged + husky)
-{
-  "lint-staged": {
-    "*.{ts,tsx}": ["eslint --fix", "prettier --write"],
-    "*.{json,md}": ["prettier --write"]
-  }
-}
+```toml
+# pyproject.toml (using pre-commit)
+# Install: uv add --dev pre-commit && pre-commit install
+```
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
 ```
 
 ## Handling Generated Files
 
-- **Commit generated files** only if the project expects them (e.g., `package-lock.json`, Prisma migrations)
-- **Don't commit** build output (`dist/`, `.next/`), environment files (`.env`), or IDE config (`.vscode/settings.json` unless shared)
-- **Have a `.gitignore`** that covers: `node_modules/`, `dist/`, `.env`, `.env.local`, `*.pem`
+- **Commit generated files** only if the project expects them (e.g., `uv.lock`, Alembic migrations)
+- **Don't commit** build output (`dist/`, `*.egg-info/`), environment files (`.env`), or IDE config (`.vscode/settings.json` unless shared)
+- **Have a `.gitignore`** that covers: `.venv/`, `__pycache__/`, `dist/`, `*.egg-info/`, `.env`, `.env.local`, `*.pem`
 
 ## Using Git for Debugging
 
@@ -261,7 +267,7 @@ git log --oneline -20
 git diff HEAD~5..HEAD -- src/
 
 # Find who last changed a specific line
-git blame src/services/task.ts
+git blame src/services/task.py
 
 # Search commit messages for a keyword
 git log --grep="validation" --oneline
@@ -284,7 +290,7 @@ git log --grep="validation" --oneline
 - Commit messages like "fix", "update", "misc"
 - Formatting changes mixed with behavior changes
 - No `.gitignore` in the project
-- Committing `node_modules/`, `.env`, or build artifacts
+- Committing `.venv/`, `.env`, or build artifacts
 - Long-lived branches that diverge significantly from main
 - Force-pushing to shared branches
 
