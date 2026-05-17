@@ -20,7 +20,7 @@ user → code-reviewer → report → user
 
 **Examples:**
 - "Review this PR" → `code-reviewer`
-- "Find security issues in `auth.ts`" → `security-auditor`
+- "Find security issues in `auth.py`" → `security-auditor`
 - "What tests are missing for the checkout flow?" → `test-engineer`
 
 **Cost:** one round trip. The baseline you should always compare orchestrated patterns against.

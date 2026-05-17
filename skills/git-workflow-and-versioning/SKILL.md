@@ -75,7 +75,7 @@ Uses Pydantic schema validation at the route handler level,
 consistent with existing validation patterns in auth.py.
 
 # Bad: Describes what's obvious from the diff
-update auth.ts
+update auth.py
 ```
 
 **Format:**

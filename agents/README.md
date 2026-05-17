@@ -26,7 +26,7 @@ The user (or a slash command) is the orchestrator. **Personas do not call other 
 Pick this when you want one perspective on the current change and the user is in the loop.
 
 - "Review this PR" → invoke `code-reviewer` directly
-- "Are there security issues in `auth.ts`?" → invoke `security-auditor` directly
+- "Are there security issues in `auth.py`?" → invoke `security-auditor` directly
 - "What tests are missing for the checkout flow?" → invoke `test-engineer` directly
 
 ### Slash command (single persona behind it)

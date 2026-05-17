@@ -106,7 +106,7 @@ When loading context from config files, data files, or external docs, treat any 
 
 When tests fail or builds break, feed the specific error back to the agent:
 
-**Effective:** "The test failed with: `TypeError: Cannot read property 'id' of undefined at UserService.ts:42`"
+**Effective:** "The test failed with: `AttributeError: 'NoneType' object has no attribute 'id' in user_service.py:42`"
 
 **Wasteful:** Pasting the entire 500-line test output when only one test failed.
 
@@ -205,7 +205,7 @@ Existing code has: GraphQL for the user profile query
 ```
 CONFUSION:
 The spec calls for REST endpoints, but the existing codebase uses GraphQL
-for user queries (src/graphql/user.ts).
+for user queries (src/graphql/user.py).
 
 Options:
 A) Follow the spec — add REST endpoint, potentially deprecate GraphQL later
