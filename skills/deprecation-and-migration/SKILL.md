@@ -86,9 +86,9 @@ Don't deprecate without a working alternative. The replacement must:
             NewService handles both automatically.
 
 ### Migration Guide
-1. Replace `import { client } from 'old-service'` with `import { client } from 'new-service'`
+1. Replace `from old_service import client` with `from new_service import client`
 2. Update configuration (see examples below)
-3. Run the migration verification script: `npx migrate-check`
+3. Run the migration verification script: `python scripts/migrate_check.py`
 ```
 
 ### Step 3: Migrate Incrementally
@@ -135,30 +135,33 @@ Phase 5: Remove old system
 
 Create an adapter that translates calls from the old interface to the new implementation. Consumers keep using the old interface while you migrate the backend.
 
-```typescript
-// Adapter: old interface, new implementation
-class LegacyTaskService implements OldTaskAPI {
-  constructor(private newService: NewTaskService) {}
+```python
+from abc import abstractmethod
+from typing import Protocol
 
-  // Old method signature, delegates to new implementation
-  getTask(id: number): OldTask {
-    const task = this.newService.findById(String(id));
-    return this.toOldFormat(task);
-  }
-}
+# Adapter: old interface, new implementation
+class OldTaskAPI(Protocol):
+    def get_task(self, id: int) -> "OldTask": ...
+
+class LegacyTaskService:
+    def __init__(self, new_service: "NewTaskService") -> None:
+        self._new = new_service
+
+    # Old method signature, delegates to new implementation
+    def get_task(self, id: int) -> "OldTask":
+        task = self._new.find_by_id(str(id))
+        return self._to_old_format(task)
 ```
 
 ### Feature Flag Migration
 
 Use feature flags to switch consumers from old to new system one at a time:
 
-```typescript
-function getTaskService(userId: string): TaskService {
-  if (featureFlags.isEnabled('new-task-service', { userId })) {
-    return new NewTaskService();
-  }
-  return new LegacyTaskService();
-}
+```python
+def get_task_service(user_id: str) -> "TaskService":
+    if feature_flags.is_enabled("new-task-service", user_id=user_id):
+        return NewTaskService()
+    return LegacyTaskService()
 ```
 
 ## Zombie Code
