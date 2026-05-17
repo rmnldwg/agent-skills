@@ -44,31 +44,31 @@ Create a rules file that persists across sessions. This is the highest-leverage 
 # Project: [Name]
 
 ## Tech Stack
-- React 18, TypeScript 5, Vite, Tailwind CSS 4
-- Node.js 22, Express, PostgreSQL, Prisma
+- Python 3.12, FastAPI, PostgreSQL, SQLAlchemy, Alembic
+- uv (package management), pytest, ruff, ty
 
 ## Commands
-- Build: `npm run build`
-- Test: `npm test`
-- Lint: `npm run lint --fix`
-- Dev: `npm run dev`
-- Type check: `npx tsc --noEmit`
+- Build: `uv build`
+- Test: `pytest`
+- Lint: `ruff check . --fix`
+- Dev: `uvicorn app.main:app --reload`
+- Type check: `ty check`
 
 ## Code Conventions
-- Functional components with hooks (no class components)
-- Named exports (no default exports)
-- colocate tests next to source: `Button.tsx` → `Button.test.tsx`
-- Use `cn()` utility for conditional classNames
-- Error boundaries at route level
+- Pydantic models for all request/response schemas
+- Named exports (no wildcard imports)
+- Colocate tests next to source: `users.py` → `test_users.py`
+- Use `snake_case` for all identifiers and REST fields
+- Raise `HTTPException` with appropriate status codes
 
 ## Boundaries
 - Never commit .env files or secrets
-- Never add dependencies without checking bundle size impact
-- Ask before modifying database schema
+- Never add dependencies without checking for existing alternatives in pyproject.toml
+- Ask before modifying database schema (Alembic migrations)
 - Always run tests before committing
 
 ## Patterns
-[One short example of a well-written component in your style]
+[One short example of a well-written endpoint in your style]
 ```
 
 **Equivalent files for other tools:**
@@ -142,15 +142,15 @@ Only include what's relevant to the current task:
 TASK: Add email validation to the registration endpoint
 
 RELEVANT FILES:
-- src/routes/auth.ts (the endpoint to modify)
-- src/lib/validation.ts (existing validation utilities)
-- tests/routes/auth.test.ts (existing tests to extend)
+- src/routes/auth.py (the endpoint to modify)
+- src/lib/validation.py (existing validation utilities)
+- tests/routes/test_auth.py (existing tests to extend)
 
 PATTERN TO FOLLOW:
-- See how phone validation works in src/lib/validation.ts:45-60
+- See how phone validation works in src/lib/validation.py:45-60
 
 CONSTRAINT:
-- Must use the existing ValidationError class, not throw raw errors
+- Must use the existing ValidationError class, not raise raw exceptions
 ```
 
 ### The Hierarchical Summary
@@ -162,17 +162,17 @@ For large projects, maintain a summary index:
 
 ## Authentication (src/auth/)
 Handles registration, login, password reset.
-Key files: auth.routes.ts, auth.service.ts, auth.middleware.ts
-Pattern: All routes use authMiddleware, errors use AuthError class
+Key files: auth_routes.py, auth_service.py, auth_middleware.py
+Pattern: All routes use auth_required dependency, errors use AuthError class
 
 ## Tasks (src/tasks/)
 CRUD for user tasks with real-time updates.
-Key files: task.routes.ts, task.service.ts, task.socket.ts
+Key files: task_routes.py, task_service.py, task_socket.py
 Pattern: Optimistic updates via WebSocket, server reconciliation
 
 ## Shared (src/lib/)
 Validation, error handling, database utilities.
-Key files: validation.ts, errors.ts, db.ts
+Key files: validation.py, errors.py, db.py
 ```
 
 Load only the relevant section when working on a specific area.
@@ -242,7 +242,7 @@ For multi-step tasks, emit a lightweight plan before executing:
 
 ```
 PLAN:
-1. Add Zod schema for task creation — validates title (required) and description (optional)
+1. Add Pydantic schema for task creation — validates title (required) and description (optional)
 2. Wire schema into POST /api/tasks route handler
 3. Add test for validation error response
 → Executing unless you redirect.
